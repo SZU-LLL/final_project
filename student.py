@@ -26,9 +26,11 @@ class Switch:
     #   score = delay + COST_WEIGHT*cost + LOAD_WEIGHT*(busy/capacity)
     #           + COUNT_WEIGHT*(dispatches/capacity)
     # 这些常量来自 results/ 中的对照实验调参；默认值在提交时固定。
-    CUSTOM_COST_WEIGHT = 2.0
-    CUSTOM_LOAD_WEIGHT = 1.0
+    CUSTOM_COST_WEIGHT = 1.0
+    CUSTOM_LOAD_WEIGHT = 2.0
     CUSTOM_COUNT_WEIGHT = 0.5
+    # 累计利用率（忙并发位秒 / 容量秒）的权重，用于改善 Jain 公平性。
+    CUSTOM_UTIL_WEIGHT = 256.0
 
     def __init__(self):
         self._reset_state()
@@ -44,6 +46,8 @@ class Switch:
         self.round_robin_cursor = 0
         self._next_seq = 0
         self.now = 0
+        # 节点历史累计量：节点编号 -> {"use": 忙并发位*秒, "cap_time": 容量*秒}
+        self.history = {}
 
     # ------------------------------------------------------------------
     # 协议入口
@@ -51,19 +55,19 @@ class Switch:
     def step(self, event):
         """处理一个事件，返回动作列表；无动作为 []。"""
         kind = event.get("type")
-        now = event.get("time", self.now)
-        self.now = now
-        mode = event.get("mode", "static")
-
         if kind == "reset":
             self._reset_state()
             return []
+        now = event.get("time", self.now)
+        self.now = now
+        self._advance_history(now)
+        mode = event.get("mode", "static")
 
         if kind == "register":
             agent = event.get("agent")
             if not isinstance(agent, dict) or agent.get("id") is None:
                 return []
-            self._register(agent)
+            self._register(agent, now)
             return self._schedule(now, mode)
 
         if kind == "offline":
@@ -108,11 +112,12 @@ class Switch:
     # ------------------------------------------------------------------
     # 节点与任务状态
     # ------------------------------------------------------------------
-    def _register(self, agent):
+    def _register(self, agent, now):
         node_id = agent["id"]
         old = self.nodes.get(node_id)
         busy = old["busy"] if old is not None else 0
         dispatches = old["dispatches"] if old is not None else 0
+        self.history.setdefault(node_id, {"use": 0.0, "cap_time": 0.0})
         self.nodes[node_id] = {
             "id": node_id,
             "skills": list(agent.get("skills", [])),
@@ -121,7 +126,18 @@ class Switch:
             "cost": agent.get("cost", 0),
             "busy": busy,
             "dispatches": dispatches,
+            "last": now,
         }
+
+    def _advance_history(self, now):
+        """在事件时刻累计每个在线节点的占用与容量时间（与仿真器口径一致）。"""
+        for node in self.nodes.values():
+            dt = now - node["last"]
+            if dt > 0:
+                history = self.history[node["id"]]
+                history["use"] += dt * node["busy"]
+                history["cap_time"] += dt * node["capacity"]
+            node["last"] = now
 
     def _matching_nodes(self, skill, target):
         """在线、能力匹配且满足可选目标约束的节点，按 ID 升序。"""
@@ -316,23 +332,28 @@ class Switch:
         cost_weight = self.CUSTOM_COST_WEIGHT
         load_weight = self.CUSTOM_LOAD_WEIGHT
         count_weight = self.CUSTOM_COUNT_WEIGHT
+        util_weight = self.CUSTOM_UTIL_WEIGHT
 
         best = None
         best_key = None
         for node in candidates:
             capacity = node["capacity"]
             utilization = node["busy"] / capacity if capacity else 1.0
+            history = self.history.get(node["id"], {"use": 0.0, "cap_time": 0.0})
+            history_util = history["use"] / max(1.0, history["cap_time"])
             score = (
                 node["delay"]
                 + cost_weight * node["cost"]
                 + load_weight * utilization
                 + count_weight * (node["dispatches"] / capacity if capacity else 0.0)
+                + util_weight * history_util
             )
             key = (
                 score,
                 node["delay"],
                 node["cost"],
                 utilization,
+                history_util,
                 node["dispatches"],
                 node["id"],
             )
