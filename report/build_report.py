@@ -25,6 +25,7 @@ OUTPUT = REPORT_DIR / "REPORT.docx"
 FIG_DIR = REPORT_DIR / "figures"
 RESULT_FIG_DIR = ROOT / "results" / "figures"
 CODE_VERSION = "99178ab"
+PR_LINK = "https://github.com/jwentong/final_project/pull/34"
 
 
 def set_east_asia(style_or_run, font_name):
@@ -228,7 +229,7 @@ class Report:
 
         self.table("", ["姓名", "刘高荣", "学号", "2024221283"],
                    [["班级", "通信03", "GitHub", "SZU-LLL"],
-                    ["受测代码版本", CODE_VERSION + "（student.py）", "PR 链接", "（提交 PR 后填写）"]],
+                    ["受测代码版本", CODE_VERSION + "（student.py）", "PR 链接", PR_LINK]],
                    [2.4, 5.0, 2.2, 6.4])
 
         self.h1("摘要")
@@ -447,7 +448,7 @@ class Report:
             "python frontend/server.py",
         ])
         self.p("提交物包括 student.py、frontend/、student_tests/、docs/（SPEC.md、PLAN.md、AI_LOG.md、ACCEPTANCE.md）、results/（脚本、原始数据、表格和图）以及 report/REPORT.docx。所有实验的种子、参数和逐组数据在 results/data/ 中；docs/ACCEPTANCE.md 保存验收命令、证据路径和提交编号。")
-        self.p("受测 student.py 版本：" + CODE_VERSION + "。GitHub 用户名：SZU-LLL。分支：my-switch。PR 标题按课程要求使用“现代交换期末-刘高荣-2024221283”；正式 PR 链接在提交后补入首页信息表和本附录。")
+        self.p("受测 student.py 版本：" + CODE_VERSION + "。GitHub 用户名：SZU-LLL。分支：my-switch。PR 标题按课程要求使用“现代交换期末-刘高荣-2024221283”；正式 PR 链接：" + PR_LINK + "。")
         self.update_fields()
 
     def save(self):
