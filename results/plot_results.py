@@ -83,8 +83,8 @@ def plot_arrival():
 def plot_nodes():
     rows = read_rows("exp2_nodes.csv")
     x_values = sorted({int(row["node_count"]) for row in rows})
-    fig, (top, bottom) = plt.subplots(2, 1, figsize=(8.4, 7.2), sharex=True,
-                                      gridspec_kw={"height_ratios": [1.2, 1.0]})
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9.6, 4.5), sharex=True,
+                                      constrained_layout=True)
     for mode in MODES:
         latency = sorted(
             (int(row["node_count"]), as_float(row["avg_service_latency_s"]))
@@ -94,21 +94,25 @@ def plot_nodes():
             (int(row["node_count"]), as_float(row["success_rate_pct"]))
             for row in rows if row["strategy"] == mode
         )
-        top.plot([p[0] for p in latency], [p[1] for p in latency], **STYLES[mode])
-        bottom.plot([p[0] for p in rate], [p[1] for p in rate], **STYLES[mode])
-    top.set_ylabel("成功任务平均服务时延（秒）")
-    top.set_title("节点数、平均服务时延与按时完成率（H5，500 请求，seed=42）", pad=12)
-    top.legend(loc="upper right", frameon=True, framealpha=0.95, ncol=2)
-    top.set_ylim(14, 20.8)
-    add_grid(top)
-    bottom.set_xlabel("节点数（个）")
-    bottom.set_ylabel("按时完成率（%）")
-    bottom.set_ylim(0, 100)
-    bottom.set_xticks(x_values)
-    add_grid(bottom)
-    fig.text(0.01, 0.005, "保留注册顺序中的前 K 个节点，全部请求保持不变；平均时延只统计按时成功任务。",
+        left.plot([p[0] for p in latency], [p[1] for p in latency], **STYLES[mode])
+        right.plot([p[0] for p in rate], [p[1] for p in rate], **STYLES[mode])
+    left.set_ylabel("成功任务平均服务时延（秒）")
+    left.set_xlabel("节点数（个）")
+    left.set_ylim(14, 20.8)
+    left.set_xticks(x_values)
+    add_grid(left)
+    right.set_ylabel("按时完成率（%）")
+    right.set_xlabel("节点数（个）")
+    right.set_ylim(0, 100)
+    right.set_xticks(x_values)
+    add_grid(right)
+    handles, labels = left.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.13),
+               frameon=True, framealpha=0.95, fontsize=9)
+    fig.suptitle("节点数、平均服务时延与按时完成率（H5，500 请求，seed=42）", y=1.21,
+                 fontsize=12)
+    fig.text(0.01, -0.04, "保留注册顺序中的前 K 个节点，全部请求保持不变；平均时延只统计按时成功任务。",
              fontsize=8.5, color="#64748b")
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(FIG_DIR / "fig2_node_count.png", dpi=220, bbox_inches="tight")
     plt.close(fig)
 
